@@ -1,0 +1,33 @@
+name: Проверка календаря ФНС
+on:
+  schedule:
+    - cron: '27 2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['sync.py', 'test_sync.py', '.github/workflows/calendar.yml']
+permissions:
+  contents: write
+concurrency:
+  group: calendar
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить обработку дат
+        run: python3 -m unittest -v
+      - name: Проверить паспорт и выгрузку ФНС
+        run: python3 sync.py
+      - name: Сохранить результат проверки
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- latest.json calendar-*.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Обновление календаря ФНС $(date -u +%F)"
+            git push origin HEAD:main
+          fi
+
